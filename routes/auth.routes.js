@@ -70,7 +70,6 @@ router.post("/login", async (req, res, next) => {
     const foundUser = await User.findOne({ username }).select(
       "password username",
     );
-    console.log(foundUser);
     if (!foundUser) {
       return res.status(400).json({ message: "Wrong credentials" });
     }
