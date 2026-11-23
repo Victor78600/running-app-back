@@ -1,3 +1,4 @@
+// Routes d'authentification (/api/auth) : inscription, connexion, vérification du token.
 import { Router, Request, Response, NextFunction } from "express";
 import User from "./../models/User.model";
 import jwt from "jsonwebtoken";
@@ -5,7 +6,7 @@ import bcrypt from "bcryptjs";
 import { isAuthenticated } from "./../middlewares/authMiddlewares";
 
 const router = Router();
-const saltRounds = 12;
+const saltRounds = 12; // coût du chiffrement bcrypt (plus haut = plus sûr mais plus lent)
 
 interface AuthBody {
   firstname: string;
@@ -14,10 +15,12 @@ interface AuthBody {
   password: string;
 }
 
+// POST /api/auth/signup : crée le compte et renvoie directement un token (connecté d'office)
 router.post("/signup", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { firstname, lastname, username, password } = req.body as AuthBody;
 
+    // Mot de passe : 6 caractères minimum, au moins un chiffre, une minuscule et une majuscule
     const passwordRegex = /(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{6,}/;
     if (!passwordRegex.test(password)) {
       res.status(400).json({
@@ -27,12 +30,14 @@ router.post("/signup", async (req: Request, res: Response, next: NextFunction) =
       return;
     }
 
-    const foundUser = await User.findOne({ username });
+    // Nom d'utilisateur déjà pris ?
+    const foundUser = await User.findOne({ username }).select("+password username");
     if (foundUser) {
       res.status(400).json({ message: `The username ${username} is already used.` });
       return;
     }
 
+    // On n'enregistre jamais le mot de passe en clair
     const salt = await bcrypt.genSalt(saltRounds);
     const hashedPassword = await bcrypt.hash(password, salt);
 
@@ -43,6 +48,7 @@ router.post("/signup", async (req: Request, res: Response, next: NextFunction) =
       password: hashedPassword,
     });
 
+    // Token valable 2 jours, contenant l'id de l'utilisateur
     const payload = { _id: createdUser._id };
     const token = jwt.sign(payload, process.env.TOKEN_SECRET as string, { expiresIn: "2d" });
     res.status(201).json({ token, userId: createdUser._id });
@@ -51,12 +57,15 @@ router.post("/signup", async (req: Request, res: Response, next: NextFunction) =
   }
 });
 
+// POST /api/auth/login : vérifie le mot de passe et renvoie un token
 router.post("/login", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { username, password } = req.body as Pick<AuthBody, "username" | "password">;
 
+    // Le mot de passe est masqué par défaut (select: false) : on le demande explicitement
     const foundUser = await User.findOne({ username }).select("password username");
     if (!foundUser || !foundUser.password) {
+      // Même message que pour un mauvais mot de passe : on ne révèle pas si le compte existe
       res.status(400).json({ message: "Wrong credentials" });
       return;
     }
@@ -75,6 +84,7 @@ router.post("/login", async (req: Request, res: Response, next: NextFunction) =>
   }
 });
 
+// GET /api/auth/verify : renvoie l'utilisateur correspondant au token (utilisé au chargement du front)
 router.get("/verify", isAuthenticated, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const connectedUser = await User.findById(req.userId);
