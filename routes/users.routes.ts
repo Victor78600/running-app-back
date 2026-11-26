@@ -10,66 +10,8 @@ const router = Router();
 // Semaines de préparation minimum avant la course (mêmes valeurs que le front : trainingDates.ts)
 const MIN_TRAINING_WEEKS: Record<number, number> = { 5: 6, 10: 8, 21: 10, 42: 12 };
 
-// Choisit les jours de course de la semaine parmi les jours disponibles :
-// la sortie longue d'abord, puis les autres séances réparties le plus possible
-// (en évitant le lendemain de la sortie longue quand on a le choix).
-const computeCourseDays = (
-  availableDays?: string[],
-  sessionsPerWeek?: number,
-  longRunDay?: string,
-) => {
-  const normalizedAvailableDays = (availableDays ?? []).map((day) => day.toLowerCase());
-  const normalizedLongRunDay = longRunDay?.toLowerCase() ?? "";
-  const sessions = Math.max(0, Number(sessionsPerWeek ?? 0));
-  const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
-
-  if (sessions <= 0 || normalizedAvailableDays.length === 0) {
-    return [] as string[];
-  }
-
-  // 1. La sortie longue, si son jour fait partie des jours disponibles
-  const courseDays: string[] = [];
-  if (normalizedLongRunDay && normalizedAvailableDays.includes(normalizedLongRunDay)) {
-    courseDays.push(normalizedLongRunDay);
-  }
-
-  // 2. Les autres séances, choisies parmi les jours restants
-  const remainingCount = Math.max(0, sessions - courseDays.length);
-  let candidates = normalizedAvailableDays.filter((day) => day !== normalizedLongRunDay);
-
-  // Le lendemain de la sortie longue est retiré s'il reste assez d'autres jours (récupération)
-  const weekDaysLower = days.map((day) => day.toLowerCase());
-  const longRunIndex = weekDaysLower.indexOf(normalizedLongRunDay);
-  const nextDayAfterLongRun = longRunIndex >= 0 ? weekDaysLower[(longRunIndex + 1) % 7] : "";
-
-  if (
-    nextDayAfterLongRun &&
-    candidates.includes(nextDayAfterLongRun) &&
-    candidates.length > remainingCount
-  ) {
-    candidates = candidates.filter((day) => day !== nextDayAfterLongRun);
-  }
-  
-  // Prend « count » jours régulièrement espacés dans la liste (le premier, le dernier, et entre les deux)
-  const pickSpacedDays = (days: string[], count: number) => {
-    if (count <= 0) return [] as string[];
-    if (count >= days.length) return [...days];
-    if (count === 1) return [days[0]];
-
-    const picked: string[] = [];
-    for (let i = 0; i < count; i += 1) {
-      const index = Math.round((i * (days.length - 1)) / (count - 1));
-      picked.push(days[index]);
-    }
-    return [...new Set(picked)];
-  };
-
-  courseDays.push(...pickSpacedDays(candidates, remainingCount));
-  return courseDays;
-};
-
 // GET /api/users/:id : profil complet de l'utilisateur connecté, complété de
-// beginningDate (date de départ du plan) et courseDays (jours de course calculés)
+// beginningDate (date de départ du plan) et signupDate (date d'inscription d'origine)
 router.get("/:id", isSelf,  async (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
   try {
@@ -113,14 +55,8 @@ router.get("/:id", isSelf,  async (req: Request, res: Response, next: NextFuncti
       effectiveBeginningDate = toLocalISO(toMonday(oneUser.beginningDate ? new Date(oneUser.beginningDate) : new Date()));
     }
 
-    // Jours de course de la semaine, calculés à partir des préférences
-    const courseDays = computeCourseDays(
-      oneUser.availableDays,
-      oneUser.sessionsPerWeek,
-      oneUser.longRunDay,
-    );
-
-    res.json({ ...oneUser, beginningDate: effectiveBeginningDate, courseDays });
+    // signupDate : date d'inscription d'origine (beginningDate est remplacée par le début du plan)
+    res.json({ ...oneUser, beginningDate: effectiveBeginningDate, signupDate: oneUser.beginningDate });
   } catch (error) {
     next(error);
   }
