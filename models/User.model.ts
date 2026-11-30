@@ -23,6 +23,7 @@ export interface IUser extends Document {
   // Forme physique
   vmaDirect?: number; // VMA en km/h, base de calcul de toutes les allures
   demiCooperDistance?: number; // distance courue en 6 min (test demi-Cooper)
+  vmaHistory?: { date: string; vma: number }[]; // VMA successives (une par jour au plus), pour la courbe de progression
   createdAt: Date;
   updatedAt: Date;
 }
@@ -54,6 +55,8 @@ const userSchema = new Schema<IUser>(
     longRunDay: { type: String, enum: { values: DAYS, message: "Jour de sortie longue invalide" } },
     vmaDirect: { type: Number, min: [6, "VMA trop basse"], max: [30, "VMA trop haute"] },
     demiCooperDistance: { type: Number, min: [0, "Distance invalide"], max: [4, "Distance demi-Cooper en km (4 max)"] },
+    // Rempli par le serveur à chaque changement de VMA (PUT /api/users/:id), jamais envoyé par le front
+    vmaHistory: [{ _id: false, date: String, vma: Number }],
   },
   { timestamps: true }, // ajoute createdAt et updatedAt automatiquement
 );
