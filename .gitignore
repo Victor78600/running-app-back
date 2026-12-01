@@ -1,6 +1,9 @@
 # Dependency directories
 node_modules/
 
+# Code compilé par « npm run build » (Render le recompile à chaque déploiement)
+dist/
+
 # Debug log from npm
 npm-debug.log
 
