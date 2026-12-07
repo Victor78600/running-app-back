@@ -29,29 +29,6 @@ Toutes les routes sont préfixées par `/api`. Sauf inscription et connexion, el
 
 Un utilisateur ne peut lire ou modifier que ses propres données.
 
-## Lancer le projet en local
-
-Prérequis : Node.js 20+ et MongoDB lancé en local.
-
-```bash
-npm install
-```
-
-Crée un fichier `.env` à la racine :
-
-```env
-PORT=5005
-MONGODB_URI=mongodb://127.0.0.1:27017/running-app-back
-TOKEN_SECRET=une-longue-chaine-aleatoire
-ORIGIN=http://localhost:5173
-```
-
-```bash
-npm run dev      # serveur avec rechargement automatique (http://localhost:5005)
-npm run build    # compile le TypeScript dans dist/
-npm start        # lance la version compilée
-```
-
 ## Structure
 
 ```
